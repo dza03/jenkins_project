@@ -3,7 +3,8 @@ pipeline {
 
     environment {
         VIRTUAL_ENV = 'venv'
-        PYTHON  = 'C:\\Users\\dinaa\\AppData\\Local\\Programs\\Python\\Python314\\python.exe'
+        PYTHON      = 'C:\\Users\\dinaa\\AppData\\Local\\Programs\\Python\\Python314\\python.exe'
+        DEPLOY_DIR  = 'C:\\JenkinsDeploy\\jenkins_project'
     }
 
     stages {
@@ -20,24 +21,63 @@ pipeline {
 
         stage('Lint') {
             steps {
-                bat '%VIRTUAL_ENV%\\Scripts\\python -m flake8 app.py'
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m flake8 app.py deploy.py'
             }
         }
 
         stage('Test') {
             steps {
-                bat '%VIRTUAL_ENV%\\Scripts\\python -m pytest'
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m pytest --junitxml=test-results.xml'
+            }
+            post {
+                always {
+                    junit 'test-results.xml'
+                }
+            }
+        }
+
+        stage('Coverage') {
+            steps {
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m coverage run -m pytest'
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m coverage report --fail-under=70'
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m coverage html'
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m coverage xml'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'htmlcov/**, coverage.xml', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Security Scan') {
+            steps {
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m bandit app.py deploy.py'
+                bat '%VIRTUAL_ENV%\\Scripts\\python -m bandit app.py deploy.py -f html -o bandit-report.html --exit-zero'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'bandit-report.html', allowEmptyArchive: true
+                }
             }
         }
 
         stage('Deploy') {
             steps {
-                echo 'Deploying application...'
+                echo "Deploying application to ${env.DEPLOY_DIR} ..."
+                bat '%VIRTUAL_ENV%\\Scripts\\python deploy.py "%DEPLOY_DIR%"'
+                bat '"%PYTHON%" "%DEPLOY_DIR%\\app.py"'
             }
         }
     }
 
     post {
+        success {
+            echo 'Pipeline finished: all stages passed.'
+        }
+        failure {
+            echo 'Pipeline failed: check the console output of the red stage.'
+        }
         always {
             cleanWs()
         }
