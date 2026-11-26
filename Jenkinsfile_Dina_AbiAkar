@@ -3,7 +3,8 @@ pipeline {
 
     environment {
         VIRTUAL_ENV = 'venv'
-        PYTHON = C:\Users\dinaa\AppData\Local\Programs\Python\Python314\python.exe
+        PYTHON  = 'C:\\Users\\dinaa\\AppData\\Local\\Programs\\Python\\Python314\\python.exe'
+    }
 
     stages {
         stage('Setup') {
