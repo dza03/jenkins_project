@@ -32,3 +32,4 @@ if __name__ == "__main__":
     else:
         target = os.path.join(os.getcwd(), "deployed")
     deploy(target)
+    
